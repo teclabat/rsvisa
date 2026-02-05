@@ -12,25 +12,26 @@
 extern "C" {
     // Package initialization and unload
     int Rsvisa_Init(Tcl_Interp *interp);
+    int rsvisa_Init(Tcl_Interp *interp);  // Tcl 9 lowercase alias
     int Rsvisa_Unload(Tcl_Interp *interp, int flags);
 
     // Command implementations
-    int GetResourceManager(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]);
-    int OpenResource(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]);
-    int CloseResource(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]);
-    int Idn(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]);
-    int Stb(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]);
-    int WriteRead(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]);
-    int WriteReadBin(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]);
-    int Write(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]);
-    int Read(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]);
-    int SetAttribute(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]);
-    int GetAttribute(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]);
-    int SetTimeout(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]);
-    int GetTimeout(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]);
+    int GetResourceManager(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]);
+    int OpenResource(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]);
+    int CloseResource(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]);
+    int Idn(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]);
+    int Stb(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]);
+    int WriteRead(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]);
+    int WriteReadBin(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]);
+    int Write(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]);
+    int Read(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]);
+    int SetAttribute(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]);
+    int GetAttribute(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]);
+    int SetTimeout(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]);
+    int GetTimeout(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]);
 }
 
-int GetResourceManager(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]) {
+int GetResourceManager(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
     ViStatus status = VI_SUCCESS;
     ViSession rmHandle;
     char statusTxt[STATUS_TXT_LEN];
@@ -52,7 +53,7 @@ int GetResourceManager(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_
     }
 }
 
-int OpenResource(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]) {
+int OpenResource(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
     ViStatus status = VI_SUCCESS;
     ViSession rmHandle, scopeHandle;
     char statusTxt[STATUS_TXT_LEN];
@@ -91,7 +92,7 @@ int OpenResource(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *C
     }
 }
 
-int CloseResource(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]) {
+int CloseResource(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
     ViStatus status = VI_SUCCESS;
     ViSession scopeHandle;
     char statusTxt[STATUS_TXT_LEN];
@@ -118,7 +119,7 @@ int CloseResource(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *
     }
 }
 
-int Idn(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]) {
+int Idn(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
     char idnQuery[] = "*IDN?\n";
     ViStatus status = VI_SUCCESS;
     char statusTxt[STATUS_TXT_LEN];
@@ -163,7 +164,7 @@ int Idn(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv
     return TCL_OK;
 }
 
-int Stb(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]) {
+int Stb(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
     ViStatus status = VI_SUCCESS;
     char statusTxt[STATUS_TXT_LEN];
 
@@ -193,7 +194,7 @@ int Stb(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv
     }
 }
 
-int _WriteRead(size_t buflen, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]) {
+int _WriteRead(size_t buflen, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
     ViStatus status = VI_SUCCESS;
     char statusTxt[STATUS_TXT_LEN];
 
@@ -267,15 +268,15 @@ int _WriteRead(size_t buflen, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[
     return TCL_OK;
 }
 
-int WriteRead(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]) {
+int WriteRead(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
     return _WriteRead(1024, interp, objc, objv);
 }
 
-int WriteReadBin(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]) {
+int WriteReadBin(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
     return _WriteRead(1000000, interp, objc, objv);
 }
 
-int Write(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]) {
+int Write(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
     ViStatus status = VI_SUCCESS;
     char statusTxt[STATUS_TXT_LEN];
 
@@ -307,7 +308,7 @@ int Write(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST ob
     }
 }
 
-int Read(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]) {
+int Read(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
     ViStatus status = VI_SUCCESS;
     char statusTxt[STATUS_TXT_LEN];
 
@@ -370,7 +371,7 @@ int Read(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST obj
     return TCL_OK;
 }
 
-int SetAttribute(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]) {
+int SetAttribute(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
     ViStatus status = VI_SUCCESS;
     char statusTxt[STATUS_TXT_LEN];
 
@@ -406,7 +407,7 @@ int SetAttribute(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *C
     return TCL_OK;
 }
 
-int GetAttribute(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]) {
+int GetAttribute(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
     ViStatus status = VI_SUCCESS;
     char statusTxt[STATUS_TXT_LEN];
 
@@ -442,7 +443,7 @@ int GetAttribute(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *C
     return TCL_OK;
 }
 
-int SetTimeout(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]) {
+int SetTimeout(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
     ViStatus status = VI_SUCCESS;
     char statusTxt[STATUS_TXT_LEN];
 
@@ -474,7 +475,7 @@ int SetTimeout(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CON
     return TCL_OK;
 }
 
-int GetTimeout(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CONST objv[]) {
+int GetTimeout(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
     ViStatus status = VI_SUCCESS;
     char statusTxt[STATUS_TXT_LEN];
 
@@ -508,7 +509,7 @@ int GetTimeout(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *CON
 
 
 int Rsvisa_Init(Tcl_Interp *interp) {
-    if (Tcl_InitStubs(interp, "8.6", 0) == NULL)
+    if (Tcl_InitStubs(interp, "8.6-", 0) == NULL)
         return TCL_ERROR;
     
     // create namespace
@@ -542,4 +543,9 @@ int Rsvisa_Init(Tcl_Interp *interp) {
 int Rsvisa_Unload(Tcl_Interp *interp, int flags) {
     // destroy operation.
     return TCL_OK;
+}
+
+/* Tcl 9 lowercase alias */
+extern "C" int rsvisa_Init(Tcl_Interp *interp) {
+    return Rsvisa_Init(interp);
 }
