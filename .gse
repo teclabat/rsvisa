@@ -3,13 +3,13 @@
         "enable": true,
         "pull": [
             {
-                "origin": "teclab",
+                "origin": "codeberg",
                 "branch": "main"
             }
         ],
         "push": [
             {
-                "origin": "teclab",
+                "origin": "codeberg",
                 "branch": "main"
             }
         ]
