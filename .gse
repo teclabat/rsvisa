@@ -3,13 +3,13 @@
         "enable": true,
         "pull": [
             {
-                "origin": "codeberg",
+                "remote": "codeberg",
                 "branch": "main"
             }
         ],
         "push": [
             {
-                "origin": "codeberg",
+                "remote": "codeberg",
                 "branch": "main"
             }
         ]
