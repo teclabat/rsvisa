@@ -19,5 +19,8 @@
     },
     "push": {
         "enable": true
+    },
+    "remotes": {
+        "codeberg": "https://codeberg.org/tcltk/rsvisa"
     }
 }
