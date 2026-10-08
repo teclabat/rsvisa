@@ -4227,8 +4227,12 @@ AC_DEFUN([TEA_SETUP_COMPILER], [
         fi
         
         # 2. Try to link the C++ libraries statically
-	AX_ADDTO_LINK_FLAGS([-static-libgcc])
-	AX_ADDTO_LINK_FLAGS([-static-libstdc++])
+	# only on Windows: on Linux a static libgcc_eh pulls in symbols of the build
+	# host glibc (e.g. _dl_find_object@GLIBC_2.35 on RHEL 9 with gcc >= 11.5.0-10)
+	if test "${TEA_PLATFORM}" = "windows"; then
+	    AX_ADDTO_LINK_FLAGS([-static-libgcc])
+	    AX_ADDTO_LINK_FLAGS([-static-libstdc++])
+	fi
 	# on Windows, add -static to the linkage (for some MinGW libraries)
         # TODO stubs with -static fails with library initialisation failure
 	#if test "${TEA_PLATFORM}" = "windows"; then
