@@ -476,10 +476,4 @@ Contributions are welcome! Please ensure:
 
 ## Version History
 
-- **1.0.0** (2025) - Initial release
-  - 13 core VISA commands
-  - R&S VISA integration
-  - TEA build system
-  - Tcl stubs support
-  - Cross-platform support (Windows/Linux)
-  - MSYS2/MinGW-w64 compatibility
+See [changelog.md](changelog.md).
