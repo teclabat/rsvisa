@@ -11,7 +11,7 @@ namespace import ::tcltest::*
 # Load the rsvisa package
 test load-package-1.0 {Load rsvisa package} -body {
     package require rsvisa
-} -result {1.0.0}
+} -result {1.0.1}
 
 # Test that all commands are available
 test command-exists-1.0 {GetResourceManager command exists} -body {

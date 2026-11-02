@@ -7,7 +7,7 @@ dnl	to configure the system for the local environment.
 # Package information
 #-----------------------------------------------------------------------
 
-AC_INIT([rsvisa],[1.0.0])
+AC_INIT([rsvisa],[1.0.1])
 
 #-----------------------------------------------------------------------
 # TEA initialization

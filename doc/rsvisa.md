@@ -2,7 +2,7 @@
 
 A Tcl interface to the VISA (Virtual Instrument Software Architecture) library for controlling test and measurement instruments.
 
-**Version:** 1.0.0 \
+**Version:** 1.0.1 \
 **Package:** `rsvisa` \
 **Namespace:** `rsvisa::`
 
@@ -774,7 +774,12 @@ rsvisa::CloseResource $scope
 
 ### Success Codes
 - `VI_SUCCESS` (0) - Operation completed successfully
-- `VI_SUCCESS_MAX_CNT` - Maximum count reached (partial success)
+- `VI_SUCCESS_TERM_CHAR` (1073676293) - Read completed, termination character received
+- `VI_SUCCESS_MAX_CNT` (1073676294) - Read buffer full, more data follows; the read commands keep
+  reading until the response is complete
+
+All commands treat positive status codes (completion codes and warnings) as success and only
+negative codes as errors.
 
 ### Common Error Codes
 - `VI_ERROR_RSRC_NFOUND` (-1073807343) - Resource not found
@@ -896,11 +901,12 @@ set result [rsvisa::Read $instr]
 All read commands return Tcl byte arrays, preserving binary data integrity. Binary data must be written to files in binary mode.
 
 ### Automatic Buffer Management
-Read operations automatically expand buffers as needed. Initial sizes:
+Read operations read until the response is complete and expand buffers as needed. Read chunk
+sizes:
 - `WriteRead`: 1KB
 - `WriteReadBin`: 1MB
 - `Read`: 1KB
-- `Idn`: 1KB (fixed)
+- `Idn`: 1KB
 
 ### Thread Safety
 The package is built with thread support when Tcl is thread-enabled.
@@ -928,8 +934,4 @@ Licensed under the IVI Foundation License (permissive open source license).
 
 ## Version History
 
-**1.0.0** (2025)
-- Initial release
-- Support for all VISA communication protocols
-- Binary data transfer support
-- Comprehensive error handling
+See `changelog.md` in the package sources.

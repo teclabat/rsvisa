@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <tcl.h>
 #include <rsvisa/visa.h>
+static_assert(sizeof(ViStatus) == 4 && sizeof(ViUInt32) == 4 && sizeof(ViSession) == 4,
+              "VISA 32-bit types must match the library ABI");
 #define NS_PREFIX PACKAGE_NAME"::"
 #define STATUS_TXT_LEN 100
 
@@ -31,6 +33,53 @@ extern "C" {
     int GetTimeout(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]);
 }
 
+/* Read one complete response into the interp result.
+ * viRead returns VI_SUCCESS_MAX_CNT when the buffer is full and more data
+ * follows, so keep reading until the response is complete (VI_SUCCESS: END
+ * received, VI_SUCCESS_TERM_CHAR: termination character received). Negative
+ * status codes are errors; other positive codes are warnings. */
+static int ReadResponse(Tcl_Interp *interp, ViSession vi, size_t chunk) {
+    ViStatus status;
+    ViUInt32 returnCount;
+    char statusTxt[STATUS_TXT_LEN];
+
+    size_t total = chunk;
+    size_t sum = 0;
+    unsigned char* buf = (unsigned char*) malloc(total);
+    if (buf == NULL) {
+        Tcl_SetObjResult(interp, Tcl_NewStringObj("Out of memory", -1));
+        return TCL_ERROR;
+    }
+
+    while (1) {
+        if (total - sum < chunk) {
+            total *= 2;
+            unsigned char* newbuf = (unsigned char*) realloc(buf, total);
+            if (newbuf == NULL) {
+                free(buf);
+                Tcl_SetObjResult(interp, Tcl_NewStringObj("Out of memory", -1));
+                return TCL_ERROR;
+            }
+            buf = newbuf;
+        }
+
+        returnCount = 0;
+        status = viRead(vi, (ViBuf)(buf + sum), (ViUInt32)chunk, &returnCount);
+        sum += returnCount;
+        if (status < VI_SUCCESS) {
+            free(buf);
+            snprintf(statusTxt, STATUS_TXT_LEN, "VISA read error: %ld", (long)status);
+            Tcl_SetObjResult(interp, Tcl_NewStringObj(statusTxt, -1));
+            return TCL_ERROR;
+        }
+        if (status != VI_SUCCESS_MAX_CNT) break;
+    }
+
+    Tcl_SetObjResult(interp, Tcl_NewByteArrayObj(buf, sum));
+    free(buf);
+    return TCL_OK;
+}
+
 int GetResourceManager(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
     ViStatus status = VI_SUCCESS;
     ViSession rmHandle;
@@ -43,11 +92,11 @@ int GetResourceManager(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_
 
     // Open Resource manager first
     status = viOpenDefaultRM (&rmHandle);
-    if (status == VI_SUCCESS) {
+    if (status >= VI_SUCCESS) {
         Tcl_SetObjResult(interp, Tcl_NewLongObj(rmHandle));
         return TCL_OK;
     } else {
-        snprintf(statusTxt, STATUS_TXT_LEN, "VISA Error: %d", status);
+        snprintf(statusTxt, STATUS_TXT_LEN, "VISA Error: %ld", (long)status);
         Tcl_SetObjResult(interp, Tcl_NewStringObj(statusTxt, -1));
         return TCL_ERROR;
     }
@@ -75,18 +124,19 @@ int OpenResource(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *c
     resourceUri = Tcl_GetString(objv[2]);
 
     status = viOpen(rmHandle, resourceUri, VI_NULL, VI_NULL, &scopeHandle);
-    if (status != VI_SUCCESS) {
-        snprintf(statusTxt, STATUS_TXT_LEN, "VISA Error: %d", status);
+    if (status < VI_SUCCESS) {
+        snprintf(statusTxt, STATUS_TXT_LEN, "VISA Error: %ld", (long)status);
         Tcl_SetObjResult(interp, Tcl_NewStringObj(statusTxt, -1));
         return TCL_ERROR;
     }
 
     status = viClear(scopeHandle); //clear instrument's io buffers
-    if (status == VI_SUCCESS) {
+    if (status >= VI_SUCCESS) {
         Tcl_SetObjResult(interp, Tcl_NewLongObj(scopeHandle));
         return TCL_OK;
     } else {
-        snprintf(statusTxt, STATUS_TXT_LEN, "VISA Error: %d", status);
+        viClose(scopeHandle); //the caller never gets the handle, don't leak the session
+        snprintf(statusTxt, STATUS_TXT_LEN, "VISA Error: %ld", (long)status);
         Tcl_SetObjResult(interp, Tcl_NewStringObj(statusTxt, -1));
         return TCL_ERROR;
     }
@@ -110,10 +160,10 @@ int CloseResource(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *
 
     status = viClose(scopeHandle);
 
-    if (status == VI_SUCCESS) {
+    if (status >= VI_SUCCESS) {
         return TCL_OK;
     } else {
-        snprintf(statusTxt, STATUS_TXT_LEN, "VISA Error: %d", status);
+        snprintf(statusTxt, STATUS_TXT_LEN, "VISA Error: %ld", (long)status);
         Tcl_SetObjResult(interp, Tcl_NewStringObj(statusTxt, -1));
         return TCL_ERROR;
     }
@@ -124,12 +174,8 @@ int Idn(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv
     ViStatus status = VI_SUCCESS;
     char statusTxt[STATUS_TXT_LEN];
 
-    ViUInt32 returnCount = 0;
     ViSession scopeHandle;
     long scopeHandleLong;
-
-    int buflen = 1024;
-    char response[buflen];
 
     if (objc != 2) {
         Tcl_WrongNumArgs(interp, 1, objv, "instrumentHandle");
@@ -142,26 +188,13 @@ int Idn(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv
     scopeHandle = (ViSession)scopeHandleLong;
 
     status = viWrite(scopeHandle, (ViBuf)idnQuery, (ViUInt32)strlen(idnQuery), VI_NULL);
-    if (status != VI_SUCCESS) {
-        snprintf(statusTxt, STATUS_TXT_LEN, "VISA write error: %d", status);
+    if (status < VI_SUCCESS) {
+        snprintf(statusTxt, STATUS_TXT_LEN, "VISA write error: %ld", (long)status);
         Tcl_SetObjResult(interp, Tcl_NewStringObj(statusTxt, -1));
         return TCL_ERROR;
     }
 
-    while (1) {
-        status = viRead(scopeHandle, (ViBuf)response, buflen, &returnCount);
-        if (status != VI_SUCCESS) {
-            snprintf(statusTxt, STATUS_TXT_LEN, "VISA read error: %d", status);
-            Tcl_SetObjResult(interp, Tcl_NewStringObj(statusTxt, -1));
-            return TCL_ERROR;
-        }
-
-        if (returnCount < buflen) break;
-    }
-
-    response[returnCount] = 0; //terminate the string properly
-    Tcl_SetObjResult(interp, Tcl_NewByteArrayObj((const unsigned char*)response, returnCount));
-    return TCL_OK;
+    return ReadResponse(interp, scopeHandle, 1024);
 }
 
 int Stb(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
@@ -184,11 +217,11 @@ int Stb(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv
     ViUInt16 stb;
     status = viReadSTB(scopeHandle, &stb);
 
-    if (status == VI_SUCCESS) {
+    if (status >= VI_SUCCESS) {
         Tcl_SetObjResult(interp, Tcl_NewIntObj(stb));
         return TCL_OK;
     } else {
-        snprintf(statusTxt, STATUS_TXT_LEN, "VISA Error: %d", status);
+        snprintf(statusTxt, STATUS_TXT_LEN, "VISA Error: %ld", (long)status);
         Tcl_SetObjResult(interp, Tcl_NewStringObj(statusTxt, -1));
         return TCL_ERROR;
     }
@@ -198,28 +231,17 @@ int _WriteRead(size_t buflen, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[
     ViStatus status = VI_SUCCESS;
     char statusTxt[STATUS_TXT_LEN];
 
-    ViUInt32 returnCount = 0;
     ViSession scopeHandle;
     long scopeHandleLong;
-
-    size_t total  = buflen;
-    char* buf = (char*) malloc(buflen);
-    if (buf == NULL) {
-        Tcl_SetObjResult(interp, Tcl_NewStringObj("Out of memory", -1));
-        return TCL_ERROR;
-    }
-    char* bp = buf;
 
     char* cmd;
 
     if (objc != 3) {
-        free(buf);
         Tcl_WrongNumArgs(interp, 1, objv, "instrumentHandle command");
         return TCL_ERROR;
     }
 
     if (Tcl_GetLongFromObj(interp, objv[1], &scopeHandleLong) != TCL_OK) {
-        free(buf);
         return TCL_ERROR;
     }
     scopeHandle = (ViSession)scopeHandleLong;
@@ -227,45 +249,13 @@ int _WriteRead(size_t buflen, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[
     cmd = Tcl_GetString(objv[2]);
 
     status = viWrite(scopeHandle, (ViBuf)cmd, (ViUInt32)strlen(cmd), VI_NULL);
-    if (status != VI_SUCCESS) {
-        free(buf);
-        snprintf(statusTxt, STATUS_TXT_LEN, "VISA write error: %d", status);
+    if (status < VI_SUCCESS) {
+        snprintf(statusTxt, STATUS_TXT_LEN, "VISA write error: %ld", (long)status);
         Tcl_SetObjResult(interp, Tcl_NewStringObj(statusTxt, -1));
         return TCL_ERROR;
     }
 
-    size_t sum = 0;
-    while (1) {
-        status = viRead(scopeHandle, (ViBuf)bp, buflen, &returnCount);
-        sum += returnCount;
-        if ((status != VI_SUCCESS) && (status != VI_SUCCESS_MAX_CNT)) {
-            free(buf);
-            snprintf(statusTxt, STATUS_TXT_LEN, "VISA read error: %d", status);
-            Tcl_SetObjResult(interp, Tcl_NewStringObj(statusTxt, -1));
-            return TCL_ERROR;
-        }
-
-        bp += returnCount;
-        if ((returnCount < buflen) || (status == VI_SUCCESS_MAX_CNT)) {
-            break;
-        } else {
-            total += buflen;
-            char* newbuf = (char*) realloc(buf, total);
-            if (newbuf == NULL) {
-                free(buf);
-                Tcl_SetObjResult(interp, Tcl_NewStringObj("Out of memory", -1));
-                return TCL_ERROR;
-            }
-            buf = newbuf;
-            bp = buf + sum;
-        }
-    }
-
-    buf[sum] = 0; //terminate the string properly
-    Tcl_SetObjResult(interp, Tcl_NewByteArrayObj((const unsigned char*)buf, sum));
-    free(buf);
-
-    return TCL_OK;
+    return ReadResponse(interp, scopeHandle, buflen);
 }
 
 int WriteRead(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
@@ -299,76 +289,30 @@ int Write(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const ob
 
     status = viWrite(scopeHandle, (ViBuf)cmd, (ViUInt32)strlen(cmd), VI_NULL);
 
-    if (status == VI_SUCCESS) {
+    if (status >= VI_SUCCESS) {
         return TCL_OK;
     } else {
-        snprintf(statusTxt, STATUS_TXT_LEN, "VISA Error: %d", status);
+        snprintf(statusTxt, STATUS_TXT_LEN, "VISA Error: %ld", (long)status);
         Tcl_SetObjResult(interp, Tcl_NewStringObj(statusTxt, -1));
         return TCL_ERROR;
     }
 }
 
 int Read(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
-    ViStatus status = VI_SUCCESS;
-    char statusTxt[STATUS_TXT_LEN];
-
-    ViUInt32 returnCount = 0;
     ViSession scopeHandle;
     long scopeHandleLong;
 
-    size_t buflen = 1024;
-    size_t total  = buflen;
-    char* buf = (char*) malloc(buflen);
-    if (buf == NULL) {
-        Tcl_SetObjResult(interp, Tcl_NewStringObj("Out of memory", -1));
-        return TCL_ERROR;
-    }
-    char* bp = buf;
-
     if (objc != 2) {
-        free(buf);
         Tcl_WrongNumArgs(interp, 1, objv, "instrumentHandle");
         return TCL_ERROR;
     }
 
     if (Tcl_GetLongFromObj(interp, objv[1], &scopeHandleLong) != TCL_OK) {
-        free(buf);
         return TCL_ERROR;
     }
     scopeHandle = (ViSession)scopeHandleLong;
 
-    size_t sum = 0;
-    while (1) {
-        status = viRead(scopeHandle, (ViBuf)bp, buflen, &returnCount);
-        sum += returnCount;
-        if ((status != VI_SUCCESS) && (status != VI_SUCCESS_MAX_CNT)) {
-            free(buf);
-            snprintf(statusTxt, STATUS_TXT_LEN, "VISA read error: %d", status);
-            Tcl_SetObjResult(interp, Tcl_NewStringObj(statusTxt, -1));
-            return TCL_ERROR;
-        }
-
-        bp += returnCount;
-        if ((returnCount < buflen) || (status == VI_SUCCESS_MAX_CNT)) {
-            break;
-        } else {
-            total += buflen;
-            char* newbuf = (char*) realloc(buf, total);
-            if (newbuf == NULL) {
-                free(buf);
-                Tcl_SetObjResult(interp, Tcl_NewStringObj("Out of memory", -1));
-                return TCL_ERROR;
-            }
-            buf = newbuf;
-            bp = buf + sum;
-        }
-    }
-
-    buf[sum] = 0; //terminate the string properly
-    Tcl_SetObjResult(interp, Tcl_NewByteArrayObj((const unsigned char*)buf, sum));
-    free(buf);
-
-    return TCL_OK;
+    return ReadResponse(interp, scopeHandle, 1024);
 }
 
 int SetAttribute(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
@@ -398,8 +342,8 @@ int SetAttribute(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *c
     }
 
     status = viSetAttribute(scopeHandle, (ViAttr) attr, (ViAttrState) value);
-    if (status != VI_SUCCESS) {
-        snprintf(statusTxt, STATUS_TXT_LEN, "VISA set attribute error: %d", status);
+    if (status < VI_SUCCESS) {
+        snprintf(statusTxt, STATUS_TXT_LEN, "VISA set attribute error: %ld", (long)status);
         Tcl_SetObjResult(interp, Tcl_NewStringObj(statusTxt, -1));
         return TCL_ERROR;
     }
@@ -432,8 +376,8 @@ int GetAttribute(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *c
     }
 
     status = viGetAttribute(scopeHandle, (ViAttr) attr, &value);
-    if (status != VI_SUCCESS) {
-        snprintf(statusTxt, STATUS_TXT_LEN, "VISA get attribute error: %d", status);
+    if (status < VI_SUCCESS) {
+        snprintf(statusTxt, STATUS_TXT_LEN, "VISA get attribute error: %ld", (long)status);
         Tcl_SetObjResult(interp, Tcl_NewStringObj(statusTxt, -1));
         return TCL_ERROR;
     }
@@ -466,8 +410,8 @@ int SetTimeout(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *con
     }
 
     status = viSetAttribute(scopeHandle, VI_ATTR_TMO_VALUE, (ViAttrState) timeout);
-    if (status != VI_SUCCESS) {
-        snprintf(statusTxt, STATUS_TXT_LEN, "VISA set timeout error: %d", status);
+    if (status < VI_SUCCESS) {
+        snprintf(statusTxt, STATUS_TXT_LEN, "VISA set timeout error: %ld", (long)status);
         Tcl_SetObjResult(interp, Tcl_NewStringObj(statusTxt, -1));
         return TCL_ERROR;
     }
@@ -495,8 +439,8 @@ int GetTimeout(ClientData clientData, Tcl_Interp *interp, int objc, Tcl_Obj *con
     scopeHandle = (ViSession)scopeHandleLong;
 
     status = viGetAttribute(scopeHandle, VI_ATTR_TMO_VALUE, &timeout);
-    if (status != VI_SUCCESS) {
-        snprintf(statusTxt, STATUS_TXT_LEN, "VISA get timeout error: %d", status);
+    if (status < VI_SUCCESS) {
+        snprintf(statusTxt, STATUS_TXT_LEN, "VISA get timeout error: %ld", (long)status);
         Tcl_SetObjResult(interp, Tcl_NewStringObj(statusTxt, -1));
         return TCL_ERROR;
     }
